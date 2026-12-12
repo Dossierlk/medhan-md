@@ -14,7 +14,7 @@ const logger = pino({ level: process.env.LOG_LEVEL || "info" });
 const botSentMessageIds = new Set();
 
 async function sendBotMessage(sock, jid, content, options) {
-  const sent = await sendBotMessage(sock, jid, content, options);
+  const sent = await sock.sendMessage(jid, content, options);
   if (sent?.key?.id) {
     botSentMessageIds.add(sent.key.id);
     if (botSentMessageIds.size > 500) {
