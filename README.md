@@ -65,8 +65,22 @@ Create a **Web Service** connected to this repository:
 
 Set the environment variables you need in the Render dashboard.
 
-**Important:** Render Free services have an ephemeral filesystem and do not provide persistent disks. A restart or redeploy can erase the WhatsApp session stored in `auth_info/`, requiring the device to be linked again. A free service can also sleep or be restarted; 24/7 uptime is not guaranteed. We should decide on secure persistent session storage before relying on a hosted deployment.
+**Important:** Render Free services have an ephemeral filesystem and do not provide persistent disks. Optional Backblaze B2 support stores an AES-256-GCM encrypted snapshot of the Baileys auth folder and restores it before connecting. Configure the B2 environment variables below to use it. Keep the encryption key private and never commit it. B2 backup reduces re-pairing after redeploys/restarts, but it cannot preserve a session that WhatsApp itself has logged out or revoked. A free service can also sleep or be restarted; 24/7 uptime is not guaranteed.
 
 ## Implementation notes
 
 This repository is a clean implementation and does not copy the obfuscated application source from ASITHA-MD. It uses Baileys and other third-party packages under their respective licenses. See each package's license before redistribution.
+
+### Optional Backblaze B2 session backup
+
+Create a **private** B2 bucket and an application key restricted to that bucket with read and write access. Add these Render environment variables:
+
+- `B2_BUCKET`: bucket name
+- `B2_ENDPOINT`: S3 endpoint, for example `https://s3.us-west-004.backblazeb2.com`
+- `B2_REGION`: matching region, for example `us-west-004`
+- `B2_KEY_ID`: application key ID
+- `B2_APPLICATION_KEY`: application key
+- `SESSION_ENCRYPTION_KEY`: independent random 32-byte key encoded as 64 hexadecimal characters
+- `B2_OBJECT_KEY`: optional object path (defaults to `medhan-md/whatsapp-session.enc`)
+
+The session snapshot is encrypted locally with AES-256-GCM before upload. The encryption key is not stored in B2. Keep a secure copy of it: if it is lost, the backup cannot be decrypted. Do not share screenshots containing keys. The service uploads a snapshot periodically and after credential updates, then restores it when the local auth folder is empty. Do not run multiple bot instances against the same session.
