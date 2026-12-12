@@ -154,11 +154,7 @@ async function handleCommand(sock, message, text) {
     return;
   }
   if (name === "ping") {
-    const start = process.hrtime.bigint();
-    const sent = await sendBotMessage(sock, jid, { text: "Pong! MEDHAN-MD is responding." }, { quoted: message });
-    const elapsed = Number(process.hrtime.bigint() - start) / 1e6;
-    // The measured value is local send-processing time, not WhatsApp network round-trip time.
-    await sendBotMessage(sock, jid, { text: "Processing: " + elapsed.toFixed(0) + " ms" }, { quoted: message });
+    await sendBotMessage(sock, jid, { text: "Pong! MEDHAN-MD is online and responding." }, { quoted: message });
     return;
   }
   if (name === "status") {
@@ -218,7 +214,9 @@ async function handleCommand(sock, message, text) {
   if (name === "sticker") {
     const quoted = message.message?.extendedTextMessage?.contextInfo?.quotedMessage;
     const quotedContent = quoted ? unwrapMessage(quoted) : null;
-    const source = quotedContent?.imageMessage ? quoted : (unwrapMessage(message.message)?.imageMessage ? message : null);
+    const source = quotedContent?.imageMessage
+      ? { key: message.key, message: { imageMessage: quotedContent.imageMessage } }
+      : (unwrapMessage(message.message)?.imageMessage ? message : null);
     if (!source) {
       await sendBotMessage(sock, jid, { text: "Reply to an image with .sticker to convert it into a sticker." }, { quoted: message });
       return;
