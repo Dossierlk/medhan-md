@@ -117,7 +117,7 @@ export function createSessionBackup({ directory, logger }) {
   }
 
   function backup() {
-    pending = pending.then(async () => {
+    pending = pending.catch(() => {}).then(async () => {
       const files = await listSessionFiles();
       if (Object.keys(files).length === 0) return;
       const body = encryptSnapshot({ version: 1, savedAt: new Date().toISOString(), files }, key);
