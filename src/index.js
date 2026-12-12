@@ -35,7 +35,7 @@ async function generateAIReply(jid, userText) {
 
   const history = chatHistory.get(jid) || [];
   const contents = [...history, { role: "user", parts: [{ text: userText }] }];
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
   const response = await fetch(
     "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
@@ -60,7 +60,7 @@ async function generateAIReply(jid, userText) {
 
   const data = await response.json();
   if (!response.ok) {
-    throw new Error(data?.error?.message || "Gemini API request failed");
+    throw new Error("Gemini API HTTP " + response.status + " (" + (data?.error?.status || "UNKNOWN") + "): " + (data?.error?.message || "Request failed"));
   }
 
   const reply = (data?.candidates?.[0]?.content?.parts || [])
