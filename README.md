@@ -1,9 +1,13 @@
 # MEDHAN-MD
 
-A small personal WhatsApp bot focused on three features:
+A personal WhatsApp assistant with AI tools, interactive quick actions, media utilities, and session recovery.
 
 - **AI chat** — automatically reply to ordinary incoming messages using Gemini, with separate short-lived conversation history per chat.
 - **TikTok downloader** — download a public TikTok video with `.tt <url>`.
+- **AI tools** — `.ai`, `.translate`, and `.summarize` powered by Gemini.
+- **Quick menu** — `.menu` shows a WhatsApp quick-action menu with buttons.
+- **Utilities** — `.ping`, `.status`, and `.weather <city>`.
+- **Stickers** — reply to an image with `.sticker` to convert it to WebP.
 - **Always-on connection handling** — reconnect after temporary WhatsApp disconnects.
 - **Automatic status viewing** — mark incoming WhatsApp Status updates as viewed.
 
@@ -49,7 +53,7 @@ The TikTok feature currently uses TikWM, a third-party service that is not an of
 | `AUTO_STATUS_SEEN` | `true` | Automatically mark incoming Status updates as viewed |
 | `MAX_VIDEO_MB` | `16` | Maximum video size to send (1–32 MB) |
 | `GEMINI_API_KEY` | — | Gemini API key (required for AI chat) |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model used for replies |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model used for replies |\n| `OWNER_NAME` | — | Optional owner display name |\n| `OWNER_NUMBER` | — | Owner WhatsApp number with country code, digits only |
 | `AUTH_DIR` | `./auth_info` | Session directory |
 
 Health check: `/health`.
