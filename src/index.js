@@ -72,7 +72,7 @@ async function handleCommand(sock, message, text) {
   const jid = message.key.remoteJid;
   const sender = message.key.participant || jid;
   const command = text.slice(config.prefix.length).trim();
-  const parts = command.split(/\\s+/);
+  const parts = command.split(/\s+/);
   const name = (parts.shift() || "").toLowerCase();
 
   if (name === "menu" || name === "help") {
