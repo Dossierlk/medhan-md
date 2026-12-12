@@ -57,7 +57,9 @@ The TikTok feature currently uses TikWM, a third-party service that is not an of
 | `GEMINI_API_KEY` | — | Gemini API key (required for AI chat) |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model used for replies |
 | `IMAGE_API_URL` | — | Your deployed Cloudflare Worker URL (for example `https://your-worker.your-subdomain.workers.dev/`) |
-| `IMAGE_API_KEY` | — | Same secret as the Worker `API_KEY` variable |\n| `OWNER_NAME` | — | Optional owner display name |\n| `OWNER_NUMBER` | — | Owner WhatsApp number with country code, digits only |
+| `IMAGE_API_KEY` | — | Same secret as the Worker `API_KEY` variable |
+| `OWNER_NAME` | — | Optional owner display name |
+| `OWNER_NUMBER` | — | Owner WhatsApp number with country code, digits only |
 | `AUTH_DIR` | `./auth_info` | Session directory |
 
 Health check: `/health`. Image generation requires deploying the Worker from [saurav-z/free-image-generation-api](https://github.com/saurav-z/free-image-generation-api), enabling Workers AI, and configuring its `AI` binding plus a strong `API_KEY`. Then set `IMAGE_API_URL` and `IMAGE_API_KEY` on Render. The repository's advertised request quota is not a guarantee of free image-generation capacity; check Cloudflare Workers AI pricing and limits for your account.
