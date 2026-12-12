@@ -14,6 +14,7 @@ let socket;
 let reconnectTimer;
 let reconnectDelay = 2000;
 let shuttingDown = false;
+let whatsappState = "connecting";
 
 const server = http.createServer((request, response) => {
   if (request.url === "/health" || request.url === "/") {
@@ -21,7 +22,7 @@ const server = http.createServer((request, response) => {
     response.end(JSON.stringify({
       name: config.botName,
       status: "running",
-      whatsapp: socket ? "initializing-or-connected" : "starting"
+      whatsapp: whatsappState
     }));
     return;
   }
@@ -116,6 +117,23 @@ async function handleCommand(sock, message, text) {
   }
 }
 
+function scheduleReconnect() {
+  if (shuttingDown || reconnectTimer) return;
+  const delay = reconnectDelay + Math.floor(Math.random() * 1000);
+  logger.warn({ delay }, "WhatsApp reconnect scheduled");
+  reconnectTimer = setTimeout(async () => {
+    reconnectTimer = undefined;
+    whatsappState = "connecting";
+    try {
+      await connectWhatsApp();
+    } catch (error) {
+      logger.error({ error }, "Reconnect attempt failed");
+      scheduleReconnect();
+    }
+  }, delay);
+  reconnectDelay = Math.min(reconnectDelay * 2, 60000);
+}
+
 async function connectWhatsApp() {
   if (shuttingDown) return;
 
@@ -133,16 +151,19 @@ async function connectWhatsApp() {
 
   sock.ev.on("connection.update", ({ connection, lastDisconnect, qr }) => {
     if (qr) {
+      whatsappState = "awaiting_qr";
       logger.info("Scan this QR using WhatsApp > Linked devices > Link a device");
       qrcode.generate(qr, { small: true });
     }
 
     if (connection === "open") {
+      whatsappState = "connected";
       reconnectDelay = 2000;
       logger.info("WhatsApp connected");
     }
 
     if (connection === "close") {
+      whatsappState = "disconnected";
       if (socket === sock) socket = undefined;
       const statusCode = lastDisconnect?.error?.output?.statusCode;
 
@@ -151,17 +172,7 @@ async function connectWhatsApp() {
         return;
       }
 
-      if (!shuttingDown && !reconnectTimer) {
-        const delay = reconnectDelay + Math.floor(Math.random() * 1000);
-        logger.warn({ delay }, "WhatsApp disconnected; reconnect scheduled");
-        reconnectTimer = setTimeout(() => {
-          reconnectTimer = undefined;
-          connectWhatsApp().catch((error) => {
-            logger.error({ error }, "Reconnect attempt failed");
-          });
-        }, delay);
-        reconnectDelay = Math.min(reconnectDelay * 2, 60000);
-      }
+      if (!shuttingDown) scheduleReconnect();
     }
   });
 
@@ -169,9 +180,9 @@ async function connectWhatsApp() {
     if (type !== "notify") return;
 
     for (const message of messages) {
-      if (!message?.message || !message.key?.remoteJid) continue;
+      if (!message || !message.key?.remoteJid) continue;
       if (await handleStatus(sock, message)) continue;
-      if (message.key.fromMe) continue;
+      if (!message.message || message.key.fromMe) continue;
 
       const text = getText(message.message);
       if (!text.startsWith(config.prefix)) continue;
