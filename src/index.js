@@ -11,6 +11,19 @@ import { downloadTikTok } from "./tiktok.js";
 
 const logger = pino({ level: process.env.LOG_LEVEL || "info" });
 
+const botSentMessageIds = new Set();
+
+async function sendBotMessage(sock, jid, content, options) {
+  const sent = await sendBotMessage(sock, jid, content, options);
+  if (sent?.key?.id) {
+    botSentMessageIds.add(sent.key.id);
+    if (botSentMessageIds.size > 500) {
+      botSentMessageIds.delete(botSentMessageIds.values().next().value);
+    }
+  }
+  return sent;
+}
+
 const chatHistory = new Map();
 const MAX_HISTORY_MESSAGES = 12;
 
@@ -140,20 +153,20 @@ async function handleCommand(sock, message, text) {
       config.prefix + "reset — clear this chat's AI memory\\n" +
       config.prefix + "menu — show this menu\\n\\n" +
       "Automatic status viewing: " + (config.autoStatusSeen ? "enabled" : "disabled");
-    await sock.sendMessage(jid, { text: helpText }, { quoted: message });
+    await sendBotMessage(sock, jid, { text: helpText }, { quoted: message });
     return;
   }
 
   if (name === "reset") {
     chatHistory.delete(jid);
-    await sock.sendMessage(jid, {
+    await sendBotMessage(sock, jid, {
       text: "This chat's AI memory has been cleared."
     }, { quoted: message });
     return;
   }
 
   if (name !== "tt" && name !== "tiktok") {
-    await sock.sendMessage(jid, {
+    await sendBotMessage(sock, jid, {
       text: "Unknown command. Send " + config.prefix + "menu to see available commands."
     }, { quoted: message });
     return;
@@ -161,20 +174,20 @@ async function handleCommand(sock, message, text) {
 
   const url = parts[0];
   if (!url) {
-    await sock.sendMessage(jid, {
+    await sendBotMessage(sock, jid, {
       text: "Send a public TikTok link like: " + config.prefix +
         "tt https://www.tiktok.com/@user/video/..."
     }, { quoted: message });
     return;
   }
 
-  await sock.sendMessage(jid, {
+  await sendBotMessage(sock, jid, {
     text: "Downloading the public TikTok video…"
   }, { quoted: message });
 
   try {
     const result = await downloadTikTok(url, config.maxVideoBytes);
-    await sock.sendMessage(jid, {
+    await sendBotMessage(sock, jid, {
       video: result.video,
       mimetype: "video/mp4",
       fileName: "medhan-tiktok.mp4",
@@ -183,7 +196,7 @@ async function handleCommand(sock, message, text) {
     logger.info({ sender, bytes: result.video.length }, "TikTok video sent");
   } catch (error) {
     logger.warn({ error: error.message }, "TikTok download failed");
-    await sock.sendMessage(jid, {
+    await sendBotMessage(sock, jid, {
       text: "Download failed: " + error.message + "\nTry another public video link later."
     }, { quoted: message });
   }
@@ -254,7 +267,10 @@ async function connectWhatsApp() {
     for (const message of messages) {
       if (!message || !message.key?.remoteJid) continue;
       if (await handleStatus(sock, message)) continue;
-      if (!message.message || message.key.fromMe) continue;
+      if (!message.message) continue;
+      // Process messages sent from the linked account too, but never answer
+      // messages that this bot instance has just sent itself.
+      if (message.key.fromMe && botSentMessageIds.has(message.key.id)) continue;
 
       const text = getText(message.message);
       if (!text) continue;
@@ -267,10 +283,10 @@ async function connectWhatsApp() {
 
         const jid = message.key.remoteJid;
         const reply = await generateAIReply(jid, text);
-        await sock.sendMessage(jid, { text: reply }, { quoted: message });
+        await sendBotMessage(sock, jid, { text: reply }, { quoted: message });
       } catch (error) {
-        logger.error({ error: error.message }, "Message handler failed");
-        await sock.sendMessage(message.key.remoteJid, {
+        logger.error({ error: error.message, name: error.name }, "Message handler failed");
+        await sendBotMessage(sock, message.key.remoteJid, {
           text: "Sorry, I couldn't generate a reply right now. Please try again in a moment."
         }, { quoted: message }).catch(() => {});
       }
