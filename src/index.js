@@ -11,9 +11,6 @@ import makeWASocket, {
 import { config } from "./config.js";
 import { downloadTikTok } from "./tiktok.js";
 import { createSessionBackup } from "./session-backup.js";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
 
 const logger = pino({ level: process.env.LOG_LEVEL || "info" });
 const sessionBackup = createSessionBackup({ directory: config.authDirectory, logger });
