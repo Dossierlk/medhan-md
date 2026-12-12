@@ -202,8 +202,23 @@ async function getWeather(city) {
 async function handleStatus(sock, message) {
   if (!config.autoStatusSeen || message.key?.remoteJid !== "status@broadcast") return false;
   if (message.key?.fromMe || !message.key?.id) return true;
-  try { await sock.readMessages([message.key]); logger.debug("Viewed a status update"); }
-  catch (error) { logger.warn({ error: error.message }, "Could not mark status as viewed"); }
+  try {
+    await sock.readMessages([message.key]);
+    logger.debug("Viewed a status update");
+  } catch (error) {
+    logger.warn({ error: error.message }, "Could not mark status as viewed");
+  }
+  const statusOwner = message.key.participant;
+  if (statusOwner) {
+    try {
+      await sock.sendMessage("status@broadcast", {
+        react: { text: "💖", key: message.key }
+      }, { statusJidList: [statusOwner] });
+      logger.info({ statusOwner }, "Reacted to status with 💖");
+    } catch (error) {
+      logger.warn({ error: error.message }, "Could not react to status");
+    }
+  }
   return true;
 }
 
