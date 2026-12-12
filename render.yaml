@@ -1,0 +1,15 @@
+services:
+  - type: web
+    name: medhan-md
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: BOT_NAME
+        value: MEDHAN-MD
+      - key: AUTO_STATUS_SEEN
+        value: "true"
+      - key: MAX_VIDEO_MB
+        value: "16"
