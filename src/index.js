@@ -2,8 +2,10 @@ import "dotenv/config";
 import http from "node:http";
 import pino from "pino";
 import qrcode from "qrcode-terminal";
+import sharp from "sharp";
 import makeWASocket, {
   DisconnectReason,
+  downloadMediaMessage,
   useMultiFileAuthState
 } from "@whiskeysockets/baileys";
 import { config } from "./config.js";
@@ -12,72 +14,42 @@ import { createSessionBackup } from "./session-backup.js";
 
 const logger = pino({ level: process.env.LOG_LEVEL || "info" });
 const sessionBackup = createSessionBackup({ directory: config.authDirectory, logger });
-
 const botSentMessageIds = new Set();
+const chatHistory = new Map();
+const MAX_HISTORY_MESSAGES = 12;
 
 async function sendBotMessage(sock, jid, content, options) {
   const sent = await sock.sendMessage(jid, content, options);
   if (sent?.key?.id) {
     botSentMessageIds.add(sent.key.id);
-    if (botSentMessageIds.size > 500) {
-      botSentMessageIds.delete(botSentMessageIds.values().next().value);
-    }
+    if (botSentMessageIds.size > 500) botSentMessageIds.delete(botSentMessageIds.values().next().value);
   }
   return sent;
 }
 
-const chatHistory = new Map();
-const MAX_HISTORY_MESSAGES = 12;
-
-async function generateAIReply(jid, userText) {
+async function callGemini(jid, userText, { remember = true } = {}) {
   const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return "AI is not configured yet. The bot owner needs to add GEMINI_API_KEY in the hosting environment.";
-  }
-
-  const history = chatHistory.get(jid) || [];
+  if (!apiKey) throw new Error("AI is not configured. Add GEMINI_API_KEY in Render environment variables.");
+  const history = remember ? (chatHistory.get(jid) || []) : [];
   const contents = [...history, { role: "user", parts: [{ text: userText }] }];
   const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
-
-  const response = await fetch(
-    "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
-    {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "x-goog-api-key": apiKey
-      },
-      body: JSON.stringify({
-        systemInstruction: {
-          parts: [{
-            text: "You are MEDHAN-MD, a helpful, friendly WhatsApp assistant. Reply naturally and clearly. Match the user's language when possible. Keep answers suitable for a general audience."
-          }]
-        },
-        contents,
-        generationConfig: { temperature: 0.7, maxOutputTokens: 700 }
-      }),
-      signal: AbortSignal.timeout(30000)
-    }
-  );
-
+  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: "You are MEDHAN-MD, a helpful WhatsApp assistant. Reply naturally, clearly, and match the user's language. Keep answers suitable for a general audience." }] },
+      contents,
+      generationConfig: { temperature: 0.7, maxOutputTokens: 700 }
+    }),
+    signal: AbortSignal.timeout(30000)
+  });
   const data = await response.json();
-  if (!response.ok) {
-    throw new Error("Gemini API HTTP " + response.status + " (" + (data?.error?.status || "UNKNOWN") + "): " + (data?.error?.message || "Request failed"));
-  }
-
-  const reply = (data?.candidates?.[0]?.content?.parts || [])
-    .map(part => part.text || "")
-    .join("")
-    .trim();
+  if (!response.ok) throw new Error("Gemini API HTTP " + response.status + ": " + (data?.error?.message || "Request failed"));
+  const reply = (data?.candidates?.[0]?.content?.parts || []).map(part => part.text || "").join("").trim();
   if (!reply) throw new Error("AI returned an empty response");
-
-  chatHistory.set(jid, [
-    ...contents,
-    { role: "model", parts: [{ text: reply }] }
-  ].slice(-MAX_HISTORY_MESSAGES));
-
-  if (chatHistory.size > 200) {
-    chatHistory.delete(chatHistory.keys().next().value);
+  if (remember) {
+    chatHistory.set(jid, [...contents, { role: "model", parts: [{ text: reply }] }].slice(-MAX_HISTORY_MESSAGES));
+    if (chatHistory.size > 200) chatHistory.delete(chatHistory.keys().next().value);
   }
   return reply;
 }
@@ -88,30 +60,23 @@ let reconnectDelay = 2000;
 let shuttingDown = false;
 let whatsappState = "connecting";
 let backupInterval;
+const startedAt = Date.now();
 
 const server = http.createServer((request, response) => {
   if (request.url === "/health" || request.url === "/") {
     response.writeHead(200, { "content-type": "application/json; charset=utf-8" });
-    response.end(JSON.stringify({
-      name: config.botName,
-      status: "running",
-      whatsapp: whatsappState
-    }));
+    response.end(JSON.stringify({ name: config.botName, status: "running", whatsapp: whatsappState }));
     return;
   }
-
   response.writeHead(404, { "content-type": "application/json" });
   response.end(JSON.stringify({ error: "not_found" }));
 });
-
-server.listen(config.port, "0.0.0.0", () => {
-  logger.info({ port: config.port }, "MEDHAN-MD health server is listening");
-});
+server.listen(config.port, "0.0.0.0", () => logger.info({ port: config.port }, "MEDHAN-MD health server is listening"));
 
 function unwrapMessage(message) {
   let current = message;
-  while (current?.ephemeralMessage?.message || current?.viewOnceMessage?.message) {
-    current = current.ephemeralMessage?.message || current.viewOnceMessage?.message;
+  while (current?.ephemeralMessage?.message || current?.viewOnceMessage?.message || current?.viewOnceMessageV2?.message) {
+    current = current.ephemeralMessage?.message || current.viewOnceMessage?.message || current.viewOnceMessageV2?.message;
   }
   return current;
 }
@@ -124,21 +89,50 @@ function getText(message) {
     content?.imageMessage?.caption ||
     content?.videoMessage?.caption ||
     content?.documentMessage?.caption ||
+    content?.buttonsResponseMessage?.selectedButtonId ||
+    content?.templateButtonReplyMessage?.selectedId ||
+    content?.listResponseMessage?.singleSelectReply?.selectedRowId ||
     ""
   ).trim();
 }
 
-async function handleStatus(sock, message) {
-  if (!config.autoStatusSeen) return false;
-  if (message.key?.remoteJid !== "status@broadcast") return false;
-  if (message.key?.fromMe || !message.key?.id) return true;
+function menuMessage() {
+  return {
+    text: "MEDHAN-MD  |  SMART WHATSAPP ASSISTANT\n\nChoose a quick action below, or type a command.\n\nAI chat: send any message\n.tt <link>  ·  TikTok download\n.translate <text>  ·  Translate\n.summarize <text>  ·  Short summary\n.weather <city>  ·  Weather\n.sticker  ·  Reply to an image\n.ping  ·  Response check\n.status  ·  Bot status\n.reset  ·  Clear AI memory\n.owner  ·  Owner contact\n\n.imagine needs an image provider and is not enabled yet.",
+    footer: "MEDHAN-MD • Personal assistant",
+    buttons: [
+      { buttonId: ".ping", buttonText: { displayText: "Ping" }, type: 1 },
+      { buttonId: ".status", buttonText: { displayText: "Bot Status" }, type: 1 },
+      { buttonId: ".weather Colombo", buttonText: { displayText: "Weather" }, type: 1 }
+    ],
+    headerType: 1
+  };
+}
 
-  try {
-    await sock.readMessages([message.key]);
-    logger.debug("Viewed a status update");
-  } catch (error) {
-    logger.warn({ error: error.message }, "Could not mark status as viewed");
-  }
+async function getWeather(city) {
+  const geoResponse = await fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(city) + "&count=1&language=en&format=json", { signal: AbortSignal.timeout(12000) });
+  if (!geoResponse.ok) throw new Error("Weather location lookup is unavailable.");
+  const geo = await geoResponse.json();
+  const place = geo.results?.[0];
+  if (!place) throw new Error("I couldn't find that city. Try a nearby major city name.");
+  const weatherResponse = await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + place.latitude + "&longitude=" + place.longitude + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m&timezone=auto", { signal: AbortSignal.timeout(12000) });
+  if (!weatherResponse.ok) throw new Error("Weather data is temporarily unavailable.");
+  const data = await weatherResponse.json();
+  const current = data.current;
+  const labels = { 0:"Clear sky",1:"Mainly clear",2:"Partly cloudy",3:"Overcast",45:"Fog",48:"Depositing rime fog",51:"Light drizzle",53:"Drizzle",55:"Dense drizzle",61:"Slight rain",63:"Moderate rain",65:"Heavy rain",71:"Slight snow",73:"Moderate snow",75:"Heavy snow",80:"Rain showers",81:"Moderate rain showers",82:"Violent rain showers",95:"Thunderstorm",96:"Thunderstorm with hail",99:"Thunderstorm with heavy hail" };
+  return "Weather • " + place.name + (place.country ? ", " + place.country : "") + "\n" +
+    (labels[current.weather_code] || "Current conditions") + "\n" +
+    "Temperature: " + current.temperature_2m + "°C (feels " + current.apparent_temperature + "°C)\n" +
+    "Humidity: " + current.relative_humidity_2m + "%\n" +
+    "Wind: " + current.wind_speed_10m + " km/h\n" +
+    "Precipitation: " + current.precipitation + " mm";
+}
+
+async function handleStatus(sock, message) {
+  if (!config.autoStatusSeen || message.key?.remoteJid !== "status@broadcast") return false;
+  if (message.key?.fromMe || !message.key?.id) return true;
+  try { await sock.readMessages([message.key]); logger.debug("Viewed a status update"); }
+  catch (error) { logger.warn({ error: error.message }, "Could not mark status as viewed"); }
   return true;
 }
 
@@ -146,63 +140,112 @@ async function handleCommand(sock, message, text) {
   const jid = message.key.remoteJid;
   const sender = message.key.participant || jid;
   const command = text.slice(config.prefix.length).trim();
-  const parts = command.split(/\s+/);
-  const name = (parts.shift() || "").toLowerCase();
+  const firstSpace = command.search(/\s/);
+  const name = (firstSpace === -1 ? command : command.slice(0, firstSpace)).toLowerCase();
+  const argument = firstSpace === -1 ? "" : command.slice(firstSpace).trim();
 
   if (name === "menu" || name === "help") {
-    const helpText = "*" + config.botName + "*\\n\\n" +
-      "AI chat — send any normal message\\n" +
-      config.prefix + "tt <TikTok URL> — download a public TikTok video\\n" +
-      config.prefix + "reset — clear this chat's AI memory\\n" +
-      config.prefix + "menu — show this menu\\n\\n" +
-      "Automatic status viewing: " + (config.autoStatusSeen ? "enabled" : "disabled");
-    await sendBotMessage(sock, jid, { text: helpText }, { quoted: message });
+    await sendBotMessage(sock, jid, menuMessage(), { quoted: message });
     return;
   }
-
   if (name === "reset") {
     chatHistory.delete(jid);
-    await sendBotMessage(sock, jid, {
-      text: "This chat's AI memory has been cleared."
+    await sendBotMessage(sock, jid, { text: "AI memory for this chat has been cleared." }, { quoted: message });
+    return;
+  }
+  if (name === "ping") {
+    const start = process.hrtime.bigint();
+    const sent = await sendBotMessage(sock, jid, { text: "Pong! MEDHAN-MD is responding." }, { quoted: message });
+    const elapsed = Number(process.hrtime.bigint() - start) / 1e6;
+    // The measured value is local send-processing time, not WhatsApp network round-trip time.
+    await sendBotMessage(sock, jid, { text: "Processing: " + elapsed.toFixed(0) + " ms" }, { quoted: message });
+    return;
+  }
+  if (name === "status") {
+    const uptime = Math.floor((Date.now() - startedAt) / 1000);
+    const hours = Math.floor(uptime / 3600);
+    const minutes = Math.floor((uptime % 3600) / 60);
+    await sendBotMessage(sock, jid, { text:
+      "MEDHAN-MD Status\nWhatsApp: " + whatsappState +
+      "\nProcess: online\nUptime: " + hours + "h " + minutes + "m" +
+      "\nSession backup: " + (sessionBackup.enabled ? "configured" : "disabled") +
+      "\nAI: " + (process.env.GEMINI_API_KEY ? "configured" : "not configured")
     }, { quoted: message });
     return;
   }
-
-  if (name !== "tt" && name !== "tiktok") {
-    await sendBotMessage(sock, jid, {
-      text: "Unknown command. Send " + config.prefix + "menu to see available commands."
+  if (name === "owner") {
+    const owner = process.env.OWNER_NUMBER;
+    await sendBotMessage(sock, jid, { text: owner
+      ? "Bot owner: " + (process.env.OWNER_NAME || "MEDHAN-MD Owner") + "\nWhatsApp: https://wa.me/" + owner.replace(/\D/g, "")
+      : "Owner contact has not been configured yet."
     }, { quoted: message });
     return;
   }
-
-  const url = parts[0];
-  if (!url) {
-    await sendBotMessage(sock, jid, {
-      text: "Send a public TikTok link like: " + config.prefix +
-        "tt https://www.tiktok.com/@user/video/..."
-    }, { quoted: message });
+  if (name === "ai") {
+    if (!argument) {
+      await sendBotMessage(sock, jid, { text: "Usage: .ai <your question>" }, { quoted: message });
+      return;
+    }
+    const reply = await callGemini(jid, argument);
+    await sendBotMessage(sock, jid, { text: reply }, { quoted: message });
     return;
   }
-
-  await sendBotMessage(sock, jid, {
-    text: "Downloading the public TikTok video…"
-  }, { quoted: message });
-
-  try {
-    const result = await downloadTikTok(url, config.maxVideoBytes);
-    await sendBotMessage(sock, jid, {
-      video: result.video,
-      mimetype: "video/mp4",
-      fileName: "medhan-tiktok.mp4",
-      caption: result.title
-    }, { quoted: message });
-    logger.info({ sender, bytes: result.video.length }, "TikTok video sent");
-  } catch (error) {
-    logger.warn({ error: error.message }, "TikTok download failed");
-    await sendBotMessage(sock, jid, {
-      text: "Download failed: " + error.message + "\nTry another public video link later."
-    }, { quoted: message });
+  if (name === "translate" || name === "summarize") {
+    if (!argument) {
+      await sendBotMessage(sock, jid, { text: name === "translate" ? "Usage: .translate <text> (mention a target language if needed)" : "Usage: .summarize <text>" }, { quoted: message });
+      return;
+    }
+    const prompt = name === "translate"
+      ? "Translate the following text. If no target language is specified, translate it into English. Return only the translation:\n\n" + argument
+      : "Summarize the following text clearly in a few concise bullet points. Preserve important facts:\n\n" + argument;
+    const reply = await callGemini(jid, prompt, { remember: false });
+    await sendBotMessage(sock, jid, { text: reply }, { quoted: message });
+    return;
   }
+  if (name === "imagine") {
+    await sendBotMessage(sock, jid, { text: "Image generation is not connected yet. This command will be enabled after an image-generation provider is configured." }, { quoted: message });
+    return;
+  }
+  if (name === "weather") {
+    if (!argument) {
+      await sendBotMessage(sock, jid, { text: "Usage: .weather <city>  (example: .weather Colombo)" }, { quoted: message });
+      return;
+    }
+    const weather = await getWeather(argument);
+    await sendBotMessage(sock, jid, { text: weather }, { quoted: message });
+    return;
+  }
+  if (name === "sticker") {
+    const quoted = message.message?.extendedTextMessage?.contextInfo?.quotedMessage;
+    const quotedContent = quoted ? unwrapMessage(quoted) : null;
+    const source = quotedContent?.imageMessage ? quoted : (unwrapMessage(message.message)?.imageMessage ? message : null);
+    if (!source) {
+      await sendBotMessage(sock, jid, { text: "Reply to an image with .sticker to convert it into a sticker." }, { quoted: message });
+      return;
+    }
+    const buffer = await downloadMediaMessage(source, "buffer", {}, { logger, reuploadRequest: sock.updateMediaMessage });
+    const sticker = await sharp(buffer).rotate().resize(512, 512, { fit: "contain", background: { r: 0, g: 0, b: 0, alpha: 0 } }).webp().toBuffer();
+    await sendBotMessage(sock, jid, { sticker }, { quoted: message });
+    return;
+  }
+  if (name === "tt" || name === "tiktok") {
+    const url = argument.split(/\s+/)[0];
+    if (!url) {
+      await sendBotMessage(sock, jid, { text: "Send a public TikTok link like: .tt https://www.tiktok.com/@user/video/..." }, { quoted: message });
+      return;
+    }
+    await sendBotMessage(sock, jid, { text: "Downloading the public TikTok video…" }, { quoted: message });
+    try {
+      const result = await downloadTikTok(url, config.maxVideoBytes);
+      await sendBotMessage(sock, jid, { video: result.video, mimetype: "video/mp4", fileName: "medhan-tiktok.mp4", caption: result.title }, { quoted: message });
+      logger.info({ sender, bytes: result.video.length }, "TikTok video sent");
+    } catch (error) {
+      logger.warn({ error: error.message }, "TikTok download failed");
+      await sendBotMessage(sock, jid, { text: "Download failed: " + error.message + "\nTry another public video link later." }, { quoted: message });
+    }
+    return;
+  }
+  await sendBotMessage(sock, jid, { text: "Unknown command. Send .menu to see available commands." }, { quoted: message });
 }
 
 function scheduleReconnect() {
@@ -212,29 +255,21 @@ function scheduleReconnect() {
   reconnectTimer = setTimeout(async () => {
     reconnectTimer = undefined;
     whatsappState = "connecting";
-    try {
-      await connectWhatsApp();
-    } catch (error) {
-      logger.error({ error }, "Reconnect attempt failed");
-      scheduleReconnect();
-    }
+    try { await connectWhatsApp(); }
+    catch (error) { logger.error({ error }, "Reconnect attempt failed"); scheduleReconnect(); }
   }, delay);
   reconnectDelay = Math.min(reconnectDelay * 2, 60000);
 }
 
 async function connectWhatsApp() {
   if (shuttingDown) return;
-
   if (sessionBackup.enabled) {
     await sessionBackup.restore();
     if (!backupInterval) {
-      backupInterval = setInterval(() => {
-        sessionBackup.backup().catch(() => {});
-      }, 15000);
+      backupInterval = setInterval(() => { sessionBackup.backup().catch(error => logger.warn({ error: error.message }, "Session backup failed")); }, 15000);
       backupInterval.unref();
     }
   }
-
   const auth = await useMultiFileAuthState(config.authDirectory);
   const sock = makeWASocket({
     auth: auth.state,
@@ -243,72 +278,47 @@ async function connectWhatsApp() {
     syncFullHistory: false,
     generateHighQualityLinkPreview: false
   });
-
   socket = sock;
   sock.ev.on("creds.update", async () => {
-    try {
-      await auth.saveCreds();
-      if (sessionBackup.enabled) sessionBackup.backup().catch(() => {});
-    } catch (error) {
-      logger.error({ error: error.message }, "Could not save WhatsApp credentials");
-    }
+    try { await auth.saveCreds(); if (sessionBackup.enabled) sessionBackup.backup().catch(error => logger.warn({ error: error.message }, "Session backup failed")); }
+    catch (error) { logger.error({ error: error.message }, "Could not save WhatsApp credentials"); }
   });
-
   sock.ev.on("connection.update", ({ connection, lastDisconnect, qr }) => {
     if (qr) {
       whatsappState = "awaiting_qr";
       logger.info("Scan this QR using WhatsApp > Linked devices > Link a device");
       qrcode.generate(qr, { small: true });
     }
-
-    if (connection === "open") {
-      whatsappState = "connected";
-      reconnectDelay = 2000;
-      logger.info("WhatsApp connected");
-    }
-
+    if (connection === "open") { whatsappState = "connected"; reconnectDelay = 2000; logger.info("WhatsApp connected"); }
     if (connection === "close") {
       whatsappState = "disconnected";
       if (socket === sock) socket = undefined;
       const statusCode = lastDisconnect?.error?.output?.statusCode;
-
       if (statusCode === DisconnectReason.loggedOut) {
         logger.error("WhatsApp session logged out. Remove the auth folder and link the device again.");
         return;
       }
-
       if (!shuttingDown) scheduleReconnect();
     }
   });
-
   sock.ev.on("messages.upsert", async ({ messages, type }) => {
     if (type !== "notify") return;
-
     for (const message of messages) {
       if (!message || !message.key?.remoteJid) continue;
       if (await handleStatus(sock, message)) continue;
       if (!message.message) continue;
-      // Process messages sent from the linked account too, but never answer
-      // messages that this bot instance has just sent itself.
       if (message.key.fromMe && botSentMessageIds.has(message.key.id)) continue;
-
       const text = getText(message.message);
       if (!text) continue;
-
       try {
-        if (text.startsWith(config.prefix)) {
-          await handleCommand(sock, message, text);
-          continue;
+        if (text.startsWith(config.prefix)) await handleCommand(sock, message, text);
+        else {
+          const reply = await callGemini(message.key.remoteJid, text);
+          await sendBotMessage(sock, message.key.remoteJid, { text: reply }, { quoted: message });
         }
-
-        const jid = message.key.remoteJid;
-        const reply = await generateAIReply(jid, text);
-        await sendBotMessage(sock, jid, { text: reply }, { quoted: message });
       } catch (error) {
         logger.error({ error: error.message, name: error.name }, "Message handler failed");
-        await sendBotMessage(sock, message.key.remoteJid, {
-          text: "Sorry, I couldn't generate a reply right now. Please try again in a moment."
-        }, { quoted: message }).catch(() => {});
+        await sendBotMessage(sock, message.key.remoteJid, { text: "Sorry, I couldn't complete that request. " + error.message }, { quoted: message }).catch(() => {});
       }
     }
   });
@@ -320,28 +330,18 @@ async function shutdown(signal) {
   logger.info({ signal }, "Shutting down MEDHAN-MD");
   if (reconnectTimer) clearTimeout(reconnectTimer);
   if (backupInterval) clearInterval(backupInterval);
-
   try {
     if (sessionBackup.enabled) await sessionBackup.backup();
     socket?.end(new Error("Process is shutting down"));
-  } catch (error) {
-    logger.warn({ error: error.message }, "Error while closing WhatsApp socket");
-  }
-
-  await sessionBackup.close().catch((error) => logger.warn({ error: error.message }, "Could not close session backup client"));
+  } catch (error) { logger.warn({ error: error.message }, "Error while closing WhatsApp socket"); }
+  await sessionBackup.close().catch(error => logger.warn({ error: error.message }, "Could not close session backup client"));
   server.close(() => process.exit(0));
   setTimeout(() => process.exit(0), 10000).unref();
 }
 
 process.once("SIGINT", () => shutdown("SIGINT"));
 process.once("SIGTERM", () => shutdown("SIGTERM"));
-process.on("unhandledRejection", (error) => logger.error({ error }, "Unhandled promise rejection"));
-process.on("uncaughtException", (error) => {
-  logger.fatal({ error }, "Uncaught exception");
-  process.exit(1);
-});
+process.on("unhandledRejection", error => logger.error({ error }, "Unhandled promise rejection"));
+process.on("uncaughtException", error => { logger.fatal({ error }, "Uncaught exception"); process.exit(1); });
 
-connectWhatsApp().catch((error) => {
-  logger.fatal({ error }, "Initial WhatsApp connection failed");
-  process.exit(1);
-});
+connectWhatsApp().catch(error => { logger.fatal({ error }, "Initial WhatsApp connection failed"); process.exit(1); });
