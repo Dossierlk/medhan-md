@@ -8,8 +8,10 @@ import makeWASocket, {
 } from "@whiskeysockets/baileys";
 import { config } from "./config.js";
 import { downloadTikTok } from "./tiktok.js";
+import { createSessionBackup } from "./session-backup.js";
 
 const logger = pino({ level: process.env.LOG_LEVEL || "info" });
+const sessionBackup = createSessionBackup({ directory: config.authDirectory, logger });
 
 const botSentMessageIds = new Set();
 
@@ -85,6 +87,7 @@ let reconnectTimer;
 let reconnectDelay = 2000;
 let shuttingDown = false;
 let whatsappState = "connecting";
+let backupInterval;
 
 const server = http.createServer((request, response) => {
   if (request.url === "/health" || request.url === "/") {
@@ -222,6 +225,16 @@ function scheduleReconnect() {
 async function connectWhatsApp() {
   if (shuttingDown) return;
 
+  if (sessionBackup.enabled) {
+    await sessionBackup.restore();
+    if (!backupInterval) {
+      backupInterval = setInterval(() => {
+        sessionBackup.backup().catch(() => {});
+      }, 15000);
+      backupInterval.unref();
+    }
+  }
+
   const auth = await useMultiFileAuthState(config.authDirectory);
   const sock = makeWASocket({
     auth: auth.state,
@@ -232,7 +245,10 @@ async function connectWhatsApp() {
   });
 
   socket = sock;
-  sock.ev.on("creds.update", auth.saveCreds);
+  sock.ev.on("creds.update", async () => {
+    await auth.saveCreds();
+    if (sessionBackup.enabled) sessionBackup.backup().catch(() => {});
+  });
 
   sock.ev.on("connection.update", ({ connection, lastDisconnect, qr }) => {
     if (qr) {
@@ -299,15 +315,18 @@ async function shutdown(signal) {
   shuttingDown = true;
   logger.info({ signal }, "Shutting down MEDHAN-MD");
   if (reconnectTimer) clearTimeout(reconnectTimer);
+  if (backupInterval) clearInterval(backupInterval);
 
   try {
+    if (sessionBackup.enabled) await sessionBackup.backup();
     socket?.end(new Error("Process is shutting down"));
   } catch (error) {
     logger.warn({ error: error.message }, "Error while closing WhatsApp socket");
   }
 
+  await sessionBackup.close().catch((error) => logger.warn({ error: error.message }, "Could not close session backup client"));
   server.close(() => process.exit(0));
-  setTimeout(() => process.exit(0), 5000).unref();
+  setTimeout(() => process.exit(0), 10000).unref();
 }
 
 process.once("SIGINT", () => shutdown("SIGINT"));
