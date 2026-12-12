@@ -10,6 +10,63 @@ import { config } from "./config.js";
 import { downloadTikTok } from "./tiktok.js";
 
 const logger = pino({ level: process.env.LOG_LEVEL || "info" });
+
+const chatHistory = new Map();
+const MAX_HISTORY_MESSAGES = 12;
+
+async function generateAIReply(jid, userText) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    return "AI is not configured yet. The bot owner needs to add GEMINI_API_KEY in the hosting environment.";
+  }
+
+  const history = chatHistory.get(jid) || [];
+  const contents = [...history, { role: "user", parts: [{ text: userText }] }];
+  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+
+  const response = await fetch(
+    "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-goog-api-key": apiKey
+      },
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{
+            text: "You are MEDHAN-MD, a helpful, friendly WhatsApp assistant. Reply naturally and clearly. Match the user's language when possible. Keep answers suitable for a general audience."
+          }]
+        },
+        contents,
+        generationConfig: { temperature: 0.7, maxOutputTokens: 700 }
+      }),
+      signal: AbortSignal.timeout(30000)
+    }
+  );
+
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(data?.error?.message || "Gemini API request failed");
+  }
+
+  const reply = (data?.candidates?.[0]?.content?.parts || [])
+    .map(part => part.text || "")
+    .join("")
+    .trim();
+  if (!reply) throw new Error("AI returned an empty response");
+
+  chatHistory.set(jid, [
+    ...contents,
+    { role: "model", parts: [{ text: reply }] }
+  ].slice(-MAX_HISTORY_MESSAGES));
+
+  if (chatHistory.size > 200) {
+    chatHistory.delete(chatHistory.keys().next().value);
+  }
+  return reply;
+}
+
 let socket;
 let reconnectTimer;
 let reconnectDelay = 2000;
@@ -77,15 +134,30 @@ async function handleCommand(sock, message, text) {
   const name = (parts.shift() || "").toLowerCase();
 
   if (name === "menu" || name === "help") {
-    const helpText = "*" + config.botName + "*\n\n" +
-      config.prefix + "tt <TikTok URL> — download a public TikTok video\n" +
-      config.prefix + "menu — show this menu\n\n" +
+    const helpText = "*" + config.botName + "*\\n\\n" +
+      "AI chat — send any normal message\\n" +
+      config.prefix + "tt <TikTok URL> — download a public TikTok video\\n" +
+      config.prefix + "reset — clear this chat's AI memory\\n" +
+      config.prefix + "menu — show this menu\\n\\n" +
       "Automatic status viewing: " + (config.autoStatusSeen ? "enabled" : "disabled");
     await sock.sendMessage(jid, { text: helpText }, { quoted: message });
     return;
   }
 
-  if (name !== "tt" && name !== "tiktok") return;
+  if (name === "reset") {
+    chatHistory.delete(jid);
+    await sock.sendMessage(jid, {
+      text: "This chat's AI memory has been cleared."
+    }, { quoted: message });
+    return;
+  }
+
+  if (name !== "tt" && name !== "tiktok") {
+    await sock.sendMessage(jid, {
+      text: "Unknown command. Send " + config.prefix + "menu to see available commands."
+    }, { quoted: message });
+    return;
+  }
 
   const url = parts[0];
   if (!url) {
@@ -185,12 +257,22 @@ async function connectWhatsApp() {
       if (!message.message || message.key.fromMe) continue;
 
       const text = getText(message.message);
-      if (!text.startsWith(config.prefix)) continue;
+      if (!text) continue;
 
       try {
-        await handleCommand(sock, message, text);
+        if (text.startsWith(config.prefix)) {
+          await handleCommand(sock, message, text);
+          continue;
+        }
+
+        const jid = message.key.remoteJid;
+        const reply = await generateAIReply(jid, text);
+        await sock.sendMessage(jid, { text: reply }, { quoted: message });
       } catch (error) {
-        logger.error({ error }, "Message handler failed");
+        logger.error({ error: error.message }, "Message handler failed");
+        await sock.sendMessage(message.key.remoteJid, {
+          text: "Sorry, I couldn't generate a reply right now. Please try again in a moment."
+        }, { quoted: message }).catch(() => {});
       }
     }
   });
