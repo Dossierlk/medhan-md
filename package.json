@@ -5,7 +5,9 @@
   "description": "A lightweight personal WhatsApp bot with TikTok downloads and automatic status viewing.",
   "type": "module",
   "main": "src/index.js",
-  "engines": { "node": ">=20.0.0" },
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "start": "node src/index.js",
     "check": "node --check src/index.js && node --check src/config.js && node --check src/tiktok.js"
@@ -15,6 +17,7 @@
     "axios": "1.13.2",
     "dotenv": "16.4.7",
     "pino": "9.6.0",
-    "qrcode-terminal": "0.12.0"
+    "qrcode-terminal": "0.12.0",
+    "@aws-sdk/client-s3": "^3.900.0"
   }
 }
