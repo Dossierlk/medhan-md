@@ -108,19 +108,19 @@ function getText(message) {
 }
 
 function menuMessage() {
-  return "PROJECT MENU\\n\\n" +
-    "AI ASSISTANT\\n" +
-    ".ai <text> — Chat with AI\\n" +
-    ".translate <text> — Translate text\\n" +
-    ".summarize <text> — Summarize text\\n\\n" +
-    "MEDIA TOOLS\\n" +
-    ".tt <link> — Download a public TikTok video\\n" +
-    ".sticker — Reply to an image\\n\\n" +
-    "QUICK TOOLS\\n" +
-    ".weather <city> — Current weather\\n" +
-    ".ping — Check response time\\n" +
-    ".status — Bot status\\n" +
-    ".reset — Reset AI memory\\n" +
+  return "PROJECT MENU\n\n" +
+    "AI ASSISTANT\n" +
+    ".ai <text> — Chat with AI\n" +
+    ".translate <text> — Translate text\n" +
+    ".summarize <text> — Summarize text\n\n" +
+    "MEDIA TOOLS\n" +
+    ".tt <link> — Download a public TikTok video\n" +
+    ".sticker — Reply to an image\n\n" +
+    "QUICK TOOLS\n" +
+    ".weather <city> — Current weather\n" +
+    ".ping — Check response time\n" +
+    ".status — Bot status\n" +
+    ".reset — Reset AI memory\n" +
     ".owner — Owner contact";
 }
 
