@@ -8,6 +8,7 @@ A personal WhatsApp assistant with AI tools, interactive quick actions, media ut
 - **Quick menu** — `.menu` shows a WhatsApp quick-action menu with buttons.
 - **Utilities** — `.ping`, `.status`, and `.weather <city>`.
 - **Stickers** — reply to an image with `.sticker` to convert it to WebP.
+- **Image generation** — `.imagine <prompt>` calls your own Cloudflare Worker API.
 - **Always-on connection handling** — reconnect after temporary WhatsApp disconnects.
 - **Automatic status viewing** — mark incoming WhatsApp Status updates as viewed.
 
@@ -40,6 +41,7 @@ The first run prints a QR code. In WhatsApp, open **Settings → Linked devices 
 | `.menu` | Show available commands |
 | `.reset` | Clear this chat's AI conversation memory |
 | `.tt <TikTok URL>` | Download a public TikTok video |
+| `.imagine <prompt>` | Generate an image using the configured Cloudflare Worker |
 
 The TikTok feature currently uses TikWM, a third-party service that is not an official TikTok API. Availability and response formats can change. Download only content you own or have permission to save, and respect creators' rights and platform terms. Automatic Status viewing sends a read receipt, so the Status poster may be able to see that your account viewed it.
 
@@ -53,10 +55,12 @@ The TikTok feature currently uses TikWM, a third-party service that is not an of
 | `AUTO_STATUS_SEEN` | `true` | Automatically mark incoming Status updates as viewed |
 | `MAX_VIDEO_MB` | `16` | Maximum video size to send (1–32 MB) |
 | `GEMINI_API_KEY` | — | Gemini API key (required for AI chat) |
-| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model used for replies |\n| `OWNER_NAME` | — | Optional owner display name |\n| `OWNER_NUMBER` | — | Owner WhatsApp number with country code, digits only |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model used for replies |
+| `IMAGE_API_URL` | — | Your deployed Cloudflare Worker URL (for example `https://your-worker.your-subdomain.workers.dev/`) |
+| `IMAGE_API_KEY` | — | Same secret as the Worker `API_KEY` variable |\n| `OWNER_NAME` | — | Optional owner display name |\n| `OWNER_NUMBER` | — | Owner WhatsApp number with country code, digits only |
 | `AUTH_DIR` | `./auth_info` | Session directory |
 
-Health check: `/health`.
+Health check: `/health`. Image generation requires deploying the Worker from [saurav-z/free-image-generation-api](https://github.com/saurav-z/free-image-generation-api), enabling Workers AI, and configuring its `AI` binding plus a strong `API_KEY`. Then set `IMAGE_API_URL` and `IMAGE_API_KEY` on Render. The repository's advertised request quota is not a guarantee of free image-generation capacity; check Cloudflare Workers AI pricing and limits for your account.
 
 ## Render deployment notes
 
