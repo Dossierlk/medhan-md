@@ -246,8 +246,12 @@ async function connectWhatsApp() {
 
   socket = sock;
   sock.ev.on("creds.update", async () => {
-    await auth.saveCreds();
-    if (sessionBackup.enabled) sessionBackup.backup().catch(() => {});
+    try {
+      await auth.saveCreds();
+      if (sessionBackup.enabled) sessionBackup.backup().catch(() => {});
+    } catch (error) {
+      logger.error({ error: error.message }, "Could not save WhatsApp credentials");
+    }
   });
 
   sock.ev.on("connection.update", ({ connection, lastDisconnect, qr }) => {
