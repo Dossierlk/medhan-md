@@ -83,6 +83,16 @@ function unwrapMessage(message) {
 
 function getText(message) {
   const content = unwrapMessage(message);
+  let nativeFlowId = "";
+  const paramsJson = content?.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson;
+  if (paramsJson) {
+    try {
+      const params = JSON.parse(paramsJson);
+      nativeFlowId = params.id || params.selectedId || "";
+    } catch {
+      logger.warn("Could not parse interactive button response");
+    }
+  }
   return (
     content?.conversation ||
     content?.extendedTextMessage?.text ||
@@ -92,6 +102,7 @@ function getText(message) {
     content?.buttonsResponseMessage?.selectedButtonId ||
     content?.templateButtonReplyMessage?.selectedId ||
     content?.listResponseMessage?.singleSelectReply?.selectedRowId ||
+    nativeFlowId ||
     ""
   ).trim();
 }
@@ -100,12 +111,11 @@ function menuMessage() {
   return {
     text: "MEDHAN-MD  |  SMART WHATSAPP ASSISTANT\n\nChoose a quick action below, or type a command.\n\nAI chat: send any message\n.tt <link>  ·  TikTok download\n.translate <text>  ·  Translate\n.summarize <text>  ·  Short summary\n.weather <city>  ·  Weather\n.sticker  ·  Reply to an image\n.ping  ·  Response check\n.status  ·  Bot status\n.reset  ·  Clear AI memory\n.owner  ·  Owner contact\n\n.imagine needs an image provider and is not enabled yet.",
     footer: "MEDHAN-MD • Personal assistant",
-    buttons: [
-      { buttonId: ".ping", buttonText: { displayText: "Ping" }, type: 1 },
-      { buttonId: ".status", buttonText: { displayText: "Bot Status" }, type: 1 },
-      { buttonId: ".weather Colombo", buttonText: { displayText: "Weather" }, type: 1 }
-    ],
-    headerType: 1
+    interactiveButtons: [
+      { name: "quick_reply", buttonParamsJson: JSON.stringify({ display_text: "Ping", id: ".ping" }) },
+      { name: "quick_reply", buttonParamsJson: JSON.stringify({ display_text: "Bot Status", id: ".status" }) },
+      { name: "quick_reply", buttonParamsJson: JSON.stringify({ display_text: "Weather: Colombo", id: ".weather Colombo" }) }
+    ]
   };
 }
 
