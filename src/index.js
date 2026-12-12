@@ -241,10 +241,17 @@ async function handleCommand(sock, message, text) {
   const argument = firstSpace === -1 ? "" : command.slice(firstSpace).trim();
 
   if (name === "menu" || name === "help") {
-    const sent = await sendInteractiveMessage(sock, jid, menuMessage(), { quoted: message });
-    if (sent?.key?.id) {
-      botSentMessageIds.add(sent.key.id);
-      if (botSentMessageIds.size > 500) botSentMessageIds.delete(botSentMessageIds.values().next().value);
+    try {
+      const sent = await sendInteractiveMessage(sock, jid, menuMessage());
+      if (sent?.key?.id) {
+        botSentMessageIds.add(sent.key.id);
+        if (botSentMessageIds.size > 500) botSentMessageIds.delete(botSentMessageIds.values().next().value);
+      }
+    } catch (error) {
+      logger.error({ error: error.message, name: error.name, stack: error.stack }, "Interactive menu failed; sending text fallback");
+      await sendBotMessage(sock, jid, {
+        text: "MEDHAN-MD | MENU\\n\\nAI ASSISTANT\\n.ai <text> — Chat with AI\\n.translate <text> — Translate\\n.summarize <text> — Summarize\\n.imagine <prompt> — Generate image\\n\\nMEDIA TOOLS\\n.tt <link> — TikTok downloader\\n.sticker — Reply to an image\\n\\nQUICK TOOLS\\n.weather <city> — Weather\\n.ping — Ping\\n.status — Bot status\\n.reset — Reset AI memory\\n.owner — Owner contact"
+      }, { quoted: message });
     }
     return;
   }
