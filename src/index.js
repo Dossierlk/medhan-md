@@ -109,7 +109,7 @@ function getText(message) {
 
 function menuMessage() {
   return {
-    text: "MEDHAN-MD  |  SMART WHATSAPP ASSISTANT\n\nChoose a quick action below, or type a command.\n\nAI chat: send any message\n.tt <link>  ·  TikTok download\n.translate <text>  ·  Translate\n.summarize <text>  ·  Short summary\n.weather <city>  ·  Weather\n.sticker  ·  Reply to an image\n.ping  ·  Response check\n.status  ·  Bot status\n.reset  ·  Clear AI memory\n.owner  ·  Owner contact\n\n.imagine needs an image provider and is not enabled yet.",
+    text: "MEDHAN-MD  |  SMART WHATSAPP ASSISTANT\n\nChoose a quick action below, or type a command.\n\nAI chat: send any message\n.tt <link>  ·  TikTok download\n.translate <text>  ·  Translate\n.summarize <text>  ·  Short summary\n.weather <city>  ·  Weather\n.sticker  ·  Reply to an image\n.ping  ·  Response check\n.status  ·  Bot status\n.reset  ·  Clear AI memory\n.owner  ·  Owner contact\n\n.imagine <prompt>  ·  Generate an image",
     footer: "MEDHAN-MD • Personal assistant",
     interactiveButtons: [
       { name: "quick_reply", buttonParamsJson: JSON.stringify({ display_text: "Ping", id: ".ping" }) },
