@@ -1,1 +1,68 @@
-# medhan-md
+# MEDHAN-MD
+
+A small personal WhatsApp bot focused on three features:
+
+- **TikTok downloader** — download a public TikTok video with `.tt <url>`.
+- **Always-on connection handling** — reconnect after temporary WhatsApp disconnects.
+- **Automatic status viewing** — mark incoming WhatsApp Status updates as viewed.
+
+This project uses the unofficial Baileys WhatsApp Web library. It is not affiliated with or endorsed by WhatsApp. Use a separate account if possible, avoid bulk messaging, and understand that unofficial clients may be restricted by WhatsApp.
+
+## Requirements
+
+- Node.js 20 or newer
+- A WhatsApp account that you control
+- A host that supports a persistent Node.js process and writable persistent storage for session files
+
+## Run locally
+
+```bash
+npm install
+cp .env.example .env
+npm start
+```
+
+On Windows PowerShell, use `Copy-Item .env.example .env` instead of `cp`.
+
+The first run prints a QR code. In WhatsApp, open **Settings → Linked devices → Link a device** and scan it. The session is saved in `auth_info/` and reused on later starts.
+
+**Never commit the `auth_info/` folder, QR codes, session files, or credentials.** The repository ignores these paths.
+
+## Commands
+
+| Command | Purpose |
+|---|---|
+| `.menu` | Show available commands |
+| `.tt <TikTok URL>` | Download a public TikTok video |
+
+The TikTok feature currently uses TikWM, a third-party service that is not an official TikTok API. Availability and response formats can change. Download only content you own or have permission to save, and respect creators' rights and platform terms.
+
+## Environment
+
+| Variable | Default | Description |
+|---|---:|---|
+| `PORT` | `10000` | HTTP health-check port |
+| `BOT_NAME` | `MEDHAN-MD` | Bot display name |
+| `PREFIX` | `.` | Command prefix |
+| `AUTO_STATUS_SEEN` | `true` | Automatically mark incoming Status updates as viewed |
+| `MAX_VIDEO_MB` | `16` | Maximum video size to send (1–32 MB) |
+| `AUTH_DIR` | `./auth_info` | Session directory |
+
+Health check: `/health`.
+
+## Render deployment notes
+
+Create a **Web Service** connected to this repository:
+
+- Runtime: Node
+- Build command: `npm install`
+- Start command: `npm start`
+- Plan: Free (for initial testing)
+
+Set the environment variables you need in the Render dashboard.
+
+**Important:** Render Free services have an ephemeral filesystem and do not provide persistent disks. A restart or redeploy can erase the WhatsApp session stored in `auth_info/`, requiring the device to be linked again. A free service can also sleep or be restarted; 24/7 uptime is not guaranteed. We should decide on secure persistent session storage before relying on a hosted deployment.
+
+## Implementation notes
+
+This repository is a clean implementation and does not copy the obfuscated application source from ASITHA-MD. It uses Baileys and other third-party packages under their respective licenses. See each package's license before redistribution.
