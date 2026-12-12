@@ -11,6 +11,10 @@ import makeWASocket, {
 import { config } from "./config.js";
 import { downloadTikTok } from "./tiktok.js";
 import { createSessionBackup } from "./session-backup.js";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const { sendInteractiveMessage } = require("baileys_helper");
 
 const logger = pino({ level: process.env.LOG_LEVEL || "info" });
 const sessionBackup = createSessionBackup({ directory: config.authDirectory, logger });
@@ -88,7 +92,7 @@ function getText(message) {
   if (paramsJson) {
     try {
       const params = JSON.parse(paramsJson);
-      nativeFlowId = params.id || params.selectedId || "";
+      nativeFlowId = params.id || params.selectedId || params.selectedRowId || params.row_id || "";
     } catch {
       logger.warn("Could not parse interactive button response");
     }
@@ -109,36 +113,42 @@ function getText(message) {
 
 function menuMessage() {
   return {
-    title: "MEDHAN-MD",
-    text: "Your smart WhatsApp assistant. Choose a category to explore the tools.",
+    text: "MEDHAN-MD  |  SMART WHATSAPP ASSISTANT\n\nTap OPEN MENU below to browse all features.",
     footer: "Fast • Simple • Intelligent",
-    buttonText: "OPEN MENU",
-    sections: [
+    interactiveButtons: [
       {
-        title: "AI ASSISTANT",
-        rows: [
-          { title: "Chat with AI", description: "Ask anything and get an intelligent reply", rowId: ".ai" },
-          { title: "Translate", description: "Translate text into another language", rowId: ".translate" },
-          { title: "Summarize", description: "Get a short summary of long text", rowId: ".summarize" },
-          { title: "Generate Image", description: "Create an image from a text prompt", rowId: ".imagine" }
-        ]
-      },
-      {
-        title: "MEDIA TOOLS",
-        rows: [
-          { title: "TikTok Downloader", description: "Download a public TikTok video", rowId: ".tt" },
-          { title: "Sticker Maker", description: "Reply to an image with .sticker", rowId: ".sticker" }
-        ]
-      },
-      {
-        title: "QUICK TOOLS",
-        rows: [
-          { title: "Weather", description: "Check current weather by city", rowId: ".weather" },
-          { title: "Ping", description: "Check bot response speed", rowId: ".ping" },
-          { title: "Bot Status", description: "View connection and uptime", rowId: ".status" },
-          { title: "Reset AI Memory", description: "Clear this chat's AI conversation", rowId: ".reset" },
-          { title: "Owner", description: "View bot owner contact", rowId: ".owner" }
-        ]
+        name: "single_select",
+        buttonParamsJson: JSON.stringify({
+          title: "MEDHAN-MD MENU",
+          sections: [
+            {
+              title: "AI ASSISTANT",
+              rows: [
+                { title: "AI Chat", description: "Ask a question with .ai <text>", id: ".ai" },
+                { title: "Translate", description: "Translate text", id: ".translate" },
+                { title: "Summarize", description: "Summarize long text", id: ".summarize" },
+                { title: "Generate Image", description: "Create an image from a prompt", id: ".imagine" }
+              ]
+            },
+            {
+              title: "MEDIA TOOLS",
+              rows: [
+                { title: "TikTok Downloader", description: "Download a public TikTok video", id: ".tt" },
+                { title: "Sticker Maker", description: "Reply to an image with .sticker", id: ".sticker" }
+              ]
+            },
+            {
+              title: "QUICK TOOLS",
+              rows: [
+                { title: "Weather", description: "Check weather by city", id: ".weather" },
+                { title: "Ping", description: "Check bot response", id: ".ping" },
+                { title: "Bot Status", description: "View bot status and uptime", id: ".status" },
+                { title: "Reset AI Memory", description: "Clear this chat's AI memory", id: ".reset" },
+                { title: "Owner", description: "View owner contact", id: ".owner" }
+              ]
+            }
+          ]
+        })
       }
     ]
   };
@@ -231,7 +241,11 @@ async function handleCommand(sock, message, text) {
   const argument = firstSpace === -1 ? "" : command.slice(firstSpace).trim();
 
   if (name === "menu" || name === "help") {
-    await sendBotMessage(sock, jid, menuMessage(), { quoted: message });
+    const sent = await sendInteractiveMessage(sock, jid, menuMessage(), { quoted: message });
+    if (sent?.key?.id) {
+      botSentMessageIds.add(sent.key.id);
+      if (botSentMessageIds.size > 500) botSentMessageIds.delete(botSentMessageIds.values().next().value);
+    }
     return;
   }
   if (name === "reset") {
