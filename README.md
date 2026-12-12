@@ -94,3 +94,5 @@ Create a **private** B2 bucket and an application key restricted to that bucket 
 - `B2_OBJECT_KEY`: optional object path (defaults to `medhan-md/whatsapp-session.enc`)
 
 The session snapshot is encrypted locally with AES-256-GCM before upload. The encryption key is not stored in B2. Keep a secure copy of it: if it is lost, the backup cannot be decrypted. Do not share screenshots containing keys. The service uploads a snapshot periodically and after credential updates, then restores it when the local auth folder is empty. Do not run multiple bot instances against the same session.
+
+VPS Auto Deploy Enabled
