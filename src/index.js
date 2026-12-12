@@ -14,7 +14,6 @@ import { createSessionBackup } from "./session-backup.js";
 import { createRequire } from "node:module";
 
 const require = createRequire(import.meta.url);
-const { sendInteractiveMessage } = require("baileys_helper");
 
 const logger = pino({ level: process.env.LOG_LEVEL || "info" });
 const sessionBackup = createSessionBackup({ directory: config.authDirectory, logger });
@@ -41,7 +40,7 @@ async function callGemini(jid, userText, { remember = true } = {}) {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
     body: JSON.stringify({
-      systemInstruction: { parts: [{ text: "You are MEDHAN-MD, a helpful WhatsApp assistant. Reply naturally, clearly, and match the user's language. Keep answers suitable for a general audience." }] },
+      systemInstruction: { parts: [{ text: "You are a helpful WhatsApp assistant. Reply naturally, clearly, and match the user's language. Keep answers suitable for a general audience." }] },
       contents,
       generationConfig: { temperature: 0.7, maxOutputTokens: 700 }
     }),
@@ -112,46 +111,20 @@ function getText(message) {
 }
 
 function menuMessage() {
-  return {
-    text: "MEDHAN-MD  |  SMART WHATSAPP ASSISTANT\n\nTap OPEN MENU below to browse all features.",
-    footer: "Fast • Simple • Intelligent",
-    interactiveButtons: [
-      {
-        name: "single_select",
-        buttonParamsJson: JSON.stringify({
-          title: "MEDHAN-MD MENU",
-          sections: [
-            {
-              title: "AI ASSISTANT",
-              rows: [
-                { title: "AI Chat", description: "Ask a question with .ai <text>", id: ".ai" },
-                { title: "Translate", description: "Translate text", id: ".translate" },
-                { title: "Summarize", description: "Summarize long text", id: ".summarize" },
-                { title: "Generate Image", description: "Create an image from a prompt", id: ".imagine" }
-              ]
-            },
-            {
-              title: "MEDIA TOOLS",
-              rows: [
-                { title: "TikTok Downloader", description: "Download a public TikTok video", id: ".tt" },
-                { title: "Sticker Maker", description: "Reply to an image with .sticker", id: ".sticker" }
-              ]
-            },
-            {
-              title: "QUICK TOOLS",
-              rows: [
-                { title: "Weather", description: "Check weather by city", id: ".weather" },
-                { title: "Ping", description: "Check bot response", id: ".ping" },
-                { title: "Bot Status", description: "View bot status and uptime", id: ".status" },
-                { title: "Reset AI Memory", description: "Clear this chat's AI memory", id: ".reset" },
-                { title: "Owner", description: "View owner contact", id: ".owner" }
-              ]
-            }
-          ]
-        })
-      }
-    ]
-  };
+  return "PROJECT MENU\\n\\n" +
+    "AI ASSISTANT\\n" +
+    ".ai <text> — Chat with AI\\n" +
+    ".translate <text> — Translate text\\n" +
+    ".summarize <text> — Summarize text\\n\\n" +
+    "MEDIA TOOLS\\n" +
+    ".tt <link> — Download a public TikTok video\\n" +
+    ".sticker — Reply to an image\\n\\n" +
+    "QUICK TOOLS\\n" +
+    ".weather <city> — Current weather\\n" +
+    ".ping — Check response time\\n" +
+    ".status — Bot status\\n" +
+    ".reset — Reset AI memory\\n" +
+    ".owner — Owner contact";
 }
 
 async function generateImage(prompt) {
@@ -241,18 +214,7 @@ async function handleCommand(sock, message, text) {
   const argument = firstSpace === -1 ? "" : command.slice(firstSpace).trim();
 
   if (name === "menu" || name === "help") {
-    try {
-      const sent = await sendInteractiveMessage(sock, jid, menuMessage());
-      if (sent?.key?.id) {
-        botSentMessageIds.add(sent.key.id);
-        if (botSentMessageIds.size > 500) botSentMessageIds.delete(botSentMessageIds.values().next().value);
-      }
-    } catch (error) {
-      logger.error({ error: error.message, name: error.name, stack: error.stack }, "Interactive menu failed; sending text fallback");
-      await sendBotMessage(sock, jid, {
-        text: "MEDHAN-MD | MENU\\n\\nAI ASSISTANT\\n.ai <text> — Chat with AI\\n.translate <text> — Translate\\n.summarize <text> — Summarize\\n.imagine <prompt> — Generate image\\n\\nMEDIA TOOLS\\n.tt <link> — TikTok downloader\\n.sticker — Reply to an image\\n\\nQUICK TOOLS\\n.weather <city> — Weather\\n.ping — Ping\\n.status — Bot status\\n.reset — Reset AI memory\\n.owner — Owner contact"
-      }, { quoted: message });
-    }
+    await sendBotMessage(sock, jid, { text: menuMessage() }, { quoted: message });
     return;
   }
   if (name === "reset") {
@@ -261,7 +223,10 @@ async function handleCommand(sock, message, text) {
     return;
   }
   if (name === "ping") {
-    await sendBotMessage(sock, jid, { text: "Pong! MEDHAN-MD is online and responding." }, { quoted: message });
+    const sentAt = Date.now();
+    const sent = await sendBotMessage(sock, jid, { text: "Pong..." }, { quoted: message });
+    const responseTime = Date.now() - sentAt;
+    await sock.sendMessage(jid, { text: "Pong! Response time: " + responseTime + " ms", edit: sent.key });
     return;
   }
   if (name === "status") {
@@ -269,7 +234,7 @@ async function handleCommand(sock, message, text) {
     const hours = Math.floor(uptime / 3600);
     const minutes = Math.floor((uptime % 3600) / 60);
     await sendBotMessage(sock, jid, { text:
-      "MEDHAN-MD Status\nWhatsApp: " + whatsappState +
+      "Project Status\nWhatsApp: " + whatsappState +
       "\nProcess: online\nUptime: " + hours + "h " + minutes + "m" +
       "\nSession backup: " + (sessionBackup.enabled ? "configured" : "disabled") +
       "\nAI: " + (process.env.GEMINI_API_KEY ? "configured" : "not configured")
@@ -312,7 +277,7 @@ async function handleCommand(sock, message, text) {
     }
     await sendBotMessage(sock, jid, { text: "Creating your image. This may take a little while…" }, { quoted: message });
     const result = await generateImage(argument);
-    await sendBotMessage(sock, jid, { image: result.image, mimetype: result.mimetype, caption: "Generated by MEDHAN-MD" }, { quoted: message });
+    await sendBotMessage(sock, jid, { image: result.image, mimetype: result.mimetype, caption: "Generated image" }, { quoted: message });
     return;
   }
   if (name === "weather") {
