@@ -2,6 +2,7 @@
 
 A small personal WhatsApp bot focused on three features:
 
+- **AI chat** — automatically reply to ordinary incoming messages using Gemini, with separate short-lived conversation history per chat.
 - **TikTok downloader** — download a public TikTok video with `.tt <url>`.
 - **Always-on connection handling** — reconnect after temporary WhatsApp disconnects.
 - **Automatic status viewing** — mark incoming WhatsApp Status updates as viewed.
@@ -33,6 +34,7 @@ The first run prints a QR code. In WhatsApp, open **Settings → Linked devices 
 | Command | Purpose |
 |---|---|
 | `.menu` | Show available commands |
+| `.reset` | Clear this chat's AI conversation memory |
 | `.tt <TikTok URL>` | Download a public TikTok video |
 
 The TikTok feature currently uses TikWM, a third-party service that is not an official TikTok API. Availability and response formats can change. Download only content you own or have permission to save, and respect creators' rights and platform terms. Automatic Status viewing sends a read receipt, so the Status poster may be able to see that your account viewed it.
@@ -46,6 +48,8 @@ The TikTok feature currently uses TikWM, a third-party service that is not an of
 | `PREFIX` | `.` | Command prefix |
 | `AUTO_STATUS_SEEN` | `true` | Automatically mark incoming Status updates as viewed |
 | `MAX_VIDEO_MB` | `16` | Maximum video size to send (1–32 MB) |
+| `GEMINI_API_KEY` | — | Gemini API key (required for AI chat) |
+| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model used for replies |
 | `AUTH_DIR` | `./auth_info` | Session directory |
 
 Health check: `/health`.
