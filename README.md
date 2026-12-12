@@ -35,7 +35,7 @@ The first run prints a QR code. In WhatsApp, open **Settings → Linked devices 
 | `.menu` | Show available commands |
 | `.tt <TikTok URL>` | Download a public TikTok video |
 
-The TikTok feature currently uses TikWM, a third-party service that is not an official TikTok API. Availability and response formats can change. Download only content you own or have permission to save, and respect creators' rights and platform terms.
+The TikTok feature currently uses TikWM, a third-party service that is not an official TikTok API. Availability and response formats can change. Download only content you own or have permission to save, and respect creators' rights and platform terms. Automatic Status viewing sends a read receipt, so the Status poster may be able to see that your account viewed it.
 
 ## Environment
 
