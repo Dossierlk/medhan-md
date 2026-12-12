@@ -27,7 +27,7 @@ export async function downloadTikTok(url, maxBytes) {
 
   // TikWM is a third-party service, not an official TikTok API.
   const api = await axios.get("https://www.tikwm.com/api/", {
-    params: { url },
+    params: { url, hd: 1 },
     timeout: 20000,
     headers: { "User-Agent": "MEDHAN-MD/1.0" },
     maxContentLength: 1024 * 1024
@@ -43,9 +43,13 @@ export async function downloadTikTok(url, maxBytes) {
     throw new Error("No downloadable video was returned for this link.");
   }
 
-  const parsedVideoUrl = new URL(videoUrl);
-  if (parsedVideoUrl.protocol !== "https:") {
-    throw new Error("The download service returned an unsafe video URL.");
+  const parsedVideoUrl = new URL(videoUrl, "https://www.tikwm.com/");
+  const host = parsedVideoUrl.hostname.toLowerCase();
+  if (
+    parsedVideoUrl.protocol !== "https:" ||
+    !(host === "tikwm.com" || host.endsWith(".tikwm.com"))
+  ) {
+    throw new Error("The download service returned an unexpected video host.");
   }
 
   const response = await axios.get(parsedVideoUrl.toString(), {
