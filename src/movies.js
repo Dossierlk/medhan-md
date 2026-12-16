@@ -89,7 +89,7 @@ export async function handleMovieCommand(sock, message, name, argument) {
     const videos = await tmdb("/movie/" + item.id + "/videos");
     const trailer = (videos.results || []).find(video =>
       video.site === "YouTube" && video.type === "Trailer" && video.official
-    ) || (videos.results || []).find(video => video.site === "YouTube" && video.type === "Trailer");
+    );
     if (!trailer) {
       await sock.sendMessage(jid, { text: "No official trailer is listed for " + info.title + ".\n" + info.url }, { quoted: message });
       return true;
