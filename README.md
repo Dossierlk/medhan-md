@@ -40,10 +40,14 @@ The first run prints a QR code. In WhatsApp, open **Settings → Linked devices 
 |---|---|
 | `.menu` | Show available commands |
 | `.reset` | Clear this chat's AI conversation memory |
-| `.tt <TikTok URL>` | Download a public TikTok video |
+| `.tt <TikTok URL>` | Download a public TikTok video you have permission to save |
+| `.movie <title>` | Search movie metadata and posters |
+| `.tv <title>` | Search TV series |
+| `.trailer <title>` | Find an official trailer |
+| `.watch <title>` | Find listed legal streaming providers |
 | `.imagine <prompt>` | Generate an image using the configured Cloudflare Worker |
 
-The TikTok feature currently uses TikWM, a third-party service that is not an official TikTok API. Availability and response formats can change. Download only content you own or have permission to save, and respect creators' rights and platform terms. Automatic Status viewing sends a read receipt, so the Status poster may be able to see that your account viewed it.
+Movie and TV discovery uses TMDB metadata, posters, official trailer references, and listed streaming-provider information. It does not provide unauthorized copies or bypass paid services. TMDB attribution and API terms apply.\n\nThe TikTok feature currently uses TikWM, a third-party service that is not an official TikTok API. Availability and response formats can change. Download only content you own or have permission to save, and respect creators' rights and platform terms. Automatic Status viewing sends a read receipt, so the Status poster may be able to see that your account viewed it.
 
 ## Environment
 
@@ -54,7 +58,7 @@ The TikTok feature currently uses TikWM, a third-party service that is not an of
 | `PREFIX` | `.` | Command prefix |
 | `AUTO_STATUS_SEEN` | `true` | Automatically mark incoming Status updates as viewed |
 | `MAX_VIDEO_MB` | `16` | Maximum video size to send (1–32 MB) |
-| `GEMINI_API_KEY` | — | Gemini API key (required for AI chat) |
+| `TMDB_API_KEY` | — | TMDB API key (required for movie and TV search) |\n| `GEMINI_API_KEY` | — | Gemini API key (required for AI chat) |
 | `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model used for replies |
 | `IMAGE_API_URL` | — | Your deployed Cloudflare Worker URL (for example `https://your-worker.your-subdomain.workers.dev/`) |
 | `IMAGE_API_KEY` | — | Same secret as the Worker `API_KEY` variable |

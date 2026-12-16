@@ -10,7 +10,7 @@
   },
   "scripts": {
     "start": "node src/index.js",
-    "check": "node --check src/index.js && node --check src/config.js && node --check src/tiktok.js && node --check src/group-tools.js"
+    "check": "node --check src/index.js && node --check src/config.js && node --check src/tiktok.js && node --check src/group-tools.js && node --check src/movies.js"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "7.2.1",
