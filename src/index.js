@@ -11,6 +11,7 @@ import makeWASocket, {
 import { config } from "./config.js";
 import { downloadTikTok } from "./tiktok.js";
 import { createSessionBackup } from "./session-backup.js";
+import { handleGroupCommand, handleGroupModeration } from "./group-tools.js";
 
 const logger = pino({ level: process.env.LOG_LEVEL || "info" });
 const sessionBackup = createSessionBackup({ directory: config.authDirectory, logger });
@@ -116,6 +117,14 @@ function menuMessage() {
     "MEDIA TOOLS\n" +
     ".tt <link> — Download a public TikTok video\n" +
     ".sticker — Reply to an image\n\n" +
+    "GROUP MANAGEMENT (Admins)\n" +
+    ".groupinfo — Group information\n" +
+    ".admins — List group admins\n" +
+    ".tagall — Mention group members (cooldown)\n" +
+    ".mute / .unmute — Lock or unlock group chat\n" +
+    ".kick / .promote / .demote — Manage members\n" +
+    ".warn / .warnings — Manage warning counts\n" +
+    ".antilink on/off — Link protection\n\n" +
     "QUICK TOOLS\n" +
     ".weather <city> — Current weather\n" +
     ".ping — Check response time\n" +
@@ -209,6 +218,8 @@ async function handleCommand(sock, message, text) {
   const firstSpace = command.search(/\s/);
   const name = (firstSpace === -1 ? command : command.slice(0, firstSpace)).toLowerCase();
   const argument = firstSpace === -1 ? "" : command.slice(firstSpace).trim();
+
+  if (await handleGroupCommand(sock, message, name, argument)) return;
 
   if (name === "menu" || name === "help") {
     await sendBotMessage(sock, jid, { text: menuMessage() }, { quoted: message });
@@ -402,6 +413,8 @@ async function connectWhatsApp() {
       const text = getText(message.message);
       if (!text) continue;
       try {
+        const moderated = await handleGroupModeration(sock, message, text);
+        if (moderated) continue;
         if (text.startsWith(config.prefix)) await handleCommand(sock, message, text);
         else {
           const reply = await callGemini(message.key.remoteJid, text);
