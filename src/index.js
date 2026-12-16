@@ -110,32 +110,32 @@ function getText(message) {
 }
 
 function menuMessage() {
-  return "PROJECT MENU\n\n" +
-    "AI ASSISTANT\n" +
-    ".ai <text> — Chat with AI\n" +
-    ".translate <text> — Translate text\n" +
-    ".summarize <text> — Summarize text\n\n" +
-    "MEDIA TOOLS\n" +
-    ".tt <link> — Download a public TikTok video\n" +
-    ".sticker — Reply to an image\n\n" +
-    "GROUP MANAGEMENT (Admins)\n" +
-    ".groupinfo — Group information\n" +
-    ".admins — List group admins\n" +
-    ".tagall — Mention group members (cooldown)\n" +
-    ".mute / .unmute — Lock or unlock group chat\n" +
-    ".kick / .promote / .demote — Manage members\n" +
-    ".warn / .warnings — Manage warning counts\n" +
-    ".antilink on/off — Link protection\n\n" +
-    "QUICK TOOLS\n" +
-    ".weather <city> — Current weather\n" +
-    "MOVIES & TV\n" +
-    ".movie <title> — Search movies\n" +
-    ".tv <title> — Search TV series\n" +
-    ".trailer <title> — Find official trailers\n" +
-    ".watch <title> — Find legal streaming options\n\n" +
-    ".ping — Check response time\n" +
-    ".status — Bot status\n" +
-    ".reset — Reset AI memory\n" +
+  return "╭━━━〔 MEDHAN-MD 〕━━━╮\\n" +
+    "│  WhatsApp Assistant\\n" +
+    "╰━━━━━━━━━━━━━━━━━━╯\\n\\n" +
+    "〔 MOVIES & TV 〕\\n" +
+    ".movie <title> — Search movies\\n" +
+    ".tv <title> — Search TV series\\n" +
+    ".trailer <title> — Official trailer\\n" +
+    ".watch <title> — Legal streaming options\\n\\n" +
+    "〔 MEDIA 〕\\n" +
+    ".tt <link> — Public TikTok video\\n" +
+    ".sticker — Image to sticker\\n\\n" +
+    "〔 AI ASSISTANT 〕\\n" +
+    ".ai <text> — AI chat\\n" +
+    ".translate <text> — Translate\\n" +
+    ".summarize <text> — Summarize\\n" +
+    ".imagine <prompt> — Generate image\\n\\n" +
+    "〔 GROUP TOOLS 〕\\n" +
+    ".groupinfo / .admins / .tagall\\n" +
+    ".mute / .unmute / .kick\\n" +
+    ".promote / .demote / .warn\\n" +
+    ".warnings / .antilink on/off\\n\\n" +
+    "〔 UTILITIES 〕\\n" +
+    ".weather <city> — Weather\\n" +
+    ".ping — Response time\\n" +
+    ".status — Bot status\\n" +
+    ".reset — Reset AI memory\\n" +
     ".owner — Owner contact";
 }
 
