@@ -73,7 +73,7 @@ export async function handleMovieCommand(sock, message, name, argument) {
     });
     await sock.sendMessage(jid, { text: "MEDHAN-MD • " + (type === "movie" ? "MOVIE SEARCH" : "TV SEARCH") +
       "\n\n" + cards.join("\n\n") +
-      "\n\nUse .movie <exact title> or .tv <exact title> to view details." }, { quoted: message });
+      "\n\nData: TMDB. Not endorsed or certified by TMDB." }, { quoted: message });
     return true;
   }
 
@@ -101,7 +101,7 @@ export async function handleMovieCommand(sock, message, name, argument) {
 
   if (name === "watch") {
     const providers = await tmdb("/movie/" + item.id + "/watch/providers");
-    const region = providers.results?.LK || providers.results?.US;
+    const region = providers.results?.LK;
     if (!region) {
       await sock.sendMessage(jid, { text: info.title + "\nNo streaming provider listing is currently available for Sri Lanka or the default region.\n" + info.url }, { quoted: message });
       return true;
