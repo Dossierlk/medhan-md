@@ -46,5 +46,6 @@ jobs:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          PAIRING_NUMBER: ${{ secrets.PAIRING_NUMBER }}
         run: |
-          ssh -p "$DEPLOY_PORT" -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" 'cd ~/medhan-md && git pull --ff-only origin main && npm install --omit=dev && pm2 restart medhan-md --update-env && pm2 save'
+          printf 'PAIRING_NUMBER=%s\\n' "$PAIRING_NUMBER" | ssh -p "$DEPLOY_PORT" -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" 'cd ~/medhan-md && { (grep -v "^PAIRING_NUMBER=" .env 2>/dev/null || true); cat; } > .env.tmp && chmod 600 .env.tmp && mv .env.tmp .env && git pull --ff-only origin main && npm install --omit=dev && pm2 restart medhan-md --update-env && pm2 save'
