@@ -352,12 +352,18 @@ async function connectWhatsApp() {
     generateHighQualityLinkPreview: false
   });
   socket = sock;
+  const pairingNumber = (process.env.PAIRING_NUMBER || "").replace(/\D/g, "");
+  const shouldUsePairingCode = !auth.state.creds.registered && Boolean(pairingNumber);
+  if (shouldUsePairingCode && !/^[1-9]\d{7,14}$/.test(pairingNumber)) {
+    logger.error("PAIRING_NUMBER is invalid. Use country code and number, digits only.");
+    throw new Error("Invalid PAIRING_NUMBER");
+  }
   sock.ev.on("creds.update", async () => {
     try { await auth.saveCreds(); if (sessionBackup.enabled) sessionBackup.backup().catch(error => logger.warn({ error: error.message }, "Session backup failed")); }
     catch (error) { logger.error({ error: error.message }, "Could not save WhatsApp credentials"); }
   });
   sock.ev.on("connection.update", ({ connection, lastDisconnect, qr }) => {
-    if (qr) {
+    if (qr && !shouldUsePairingCode) {
       whatsappState = "awaiting_qr";
       logger.info("Scan this QR using WhatsApp > Linked devices > Link a device");
       qrcode.generate(qr, { small: true });
@@ -374,6 +380,18 @@ async function connectWhatsApp() {
       if (!shuttingDown) scheduleReconnect();
     }
   });
+  if (shouldUsePairingCode) {
+    whatsappState = "awaiting_pairing";
+    setTimeout(async () => {
+      if (shuttingDown || socket !== sock || auth.state.creds.registered) return;
+      try {
+        const code = await sock.requestPairingCode(pairingNumber);
+        logger.info({ pairingCode: code }, "WhatsApp pairing code — enter it in WhatsApp > Linked devices > Link a device > Link with phone number instead");
+      } catch (error) {
+        logger.error({ error: error.message }, "Could not request WhatsApp pairing code");
+      }
+    }, 3000).unref();
+  }
   sock.ev.on("messages.upsert", async ({ messages, type }) => {
     if (type !== "notify") return;
     for (const message of messages) {
