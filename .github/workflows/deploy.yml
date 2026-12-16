@@ -1,3 +1,4 @@
+# Deploy workflow uses DEPLOY_KEY_B64 and validates the decoded OpenSSH key.
 name: Deploy MEDHAN-MD to VPS
 
 on:
