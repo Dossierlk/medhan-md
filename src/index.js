@@ -12,6 +12,7 @@ import { config } from "./config.js";
 import { downloadTikTok } from "./tiktok.js";
 import { createSessionBackup } from "./session-backup.js";
 import { handleGroupCommand, handleGroupModeration } from "./group-tools.js";
+import { handleMovieCommand } from "./movies.js";
 
 const logger = pino({ level: process.env.LOG_LEVEL || "info" });
 const sessionBackup = createSessionBackup({ directory: config.authDirectory, logger });
@@ -127,6 +128,11 @@ function menuMessage() {
     ".antilink on/off — Link protection\n\n" +
     "QUICK TOOLS\n" +
     ".weather <city> — Current weather\n" +
+    "MOVIES & TV\n" +
+    ".movie <title> — Search movies\n" +
+    ".tv <title> — Search TV series\n" +
+    ".trailer <title> — Find official trailers\n" +
+    ".watch <title> — Find legal streaming options\n\n" +
     ".ping — Check response time\n" +
     ".status — Bot status\n" +
     ".reset — Reset AI memory\n" +
@@ -220,6 +226,7 @@ async function handleCommand(sock, message, text) {
   const argument = firstSpace === -1 ? "" : command.slice(firstSpace).trim();
 
   if (await handleGroupCommand(sock, message, name, argument)) return;
+  if (await handleMovieCommand(sock, message, name, argument)) return;
 
   if (name === "menu" || name === "help") {
     await sendBotMessage(sock, jid, { text: menuMessage() }, { quoted: message });
