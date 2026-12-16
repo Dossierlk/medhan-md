@@ -117,6 +117,10 @@ export async function handleMovieCommand(sock, message, name, argument) {
     return true;
   }
 
-  await sock.sendMessage(jid, { text: info.text, ...(info.poster ? { image: { url: info.poster }, caption: info.text } : {}) }, { quoted: message });
+  if (info.poster) {
+    await sock.sendMessage(jid, { image: { url: info.poster }, caption: info.text }, { quoted: message });
+  } else {
+    await sock.sendMessage(jid, { text: info.text }, { quoted: message });
+  }
   return true;
 }
