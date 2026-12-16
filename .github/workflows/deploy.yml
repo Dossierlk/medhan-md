@@ -36,9 +36,9 @@ jobs:
           DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
         run: |
           install -m 700 -d ~/.ssh
-          printf '%s\\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
-          printf '%s\\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
       - name: Deploy on VPS
@@ -48,4 +48,4 @@ jobs:
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
           PAIRING_NUMBER: ${{ secrets.PAIRING_NUMBER }}
         run: |
-          printf 'PAIRING_NUMBER=%s\\n' "$PAIRING_NUMBER" | ssh -p "$DEPLOY_PORT" -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" 'cd ~/medhan-md && { (grep -v "^PAIRING_NUMBER=" .env 2>/dev/null || true); cat; } > .env.tmp && chmod 600 .env.tmp && mv .env.tmp .env && git pull --ff-only origin main && npm install --omit=dev && pm2 restart medhan-md --update-env && pm2 save'
+          printf 'PAIRING_NUMBER=%s\n' "$PAIRING_NUMBER" | ssh -p "$DEPLOY_PORT" -o BatchMode=yes "$DEPLOY_USER@$DEPLOY_HOST" 'cd ~/medhan-md && { (grep -v "^PAIRING_NUMBER=" .env 2>/dev/null || true); cat; } > .env.tmp && chmod 600 .env.tmp && mv .env.tmp .env && git pull --ff-only origin main && npm install --omit=dev && pm2 restart medhan-md --update-env && pm2 save'
