@@ -110,32 +110,32 @@ function getText(message) {
 }
 
 function menuMessage() {
-  return "╭━━━〔 MEDHAN-MD 〕━━━╮\\n" +
-    "│  WhatsApp Assistant\\n" +
-    "╰━━━━━━━━━━━━━━━━━━╯\\n\\n" +
-    "〔 MOVIES & TV 〕\\n" +
-    ".movie <title> — Search movies\\n" +
-    ".tv <title> — Search TV series\\n" +
-    ".trailer <title> — Official trailer\\n" +
-    ".watch <title> — Legal streaming options\\n\\n" +
-    "〔 MEDIA 〕\\n" +
-    ".tt <link> — Public TikTok video\\n" +
-    ".sticker — Image to sticker\\n\\n" +
-    "〔 AI ASSISTANT 〕\\n" +
-    ".ai <text> — AI chat\\n" +
-    ".translate <text> — Translate\\n" +
-    ".summarize <text> — Summarize\\n" +
-    ".imagine <prompt> — Generate image\\n\\n" +
-    "〔 GROUP TOOLS 〕\\n" +
-    ".groupinfo / .admins / .tagall\\n" +
-    ".mute / .unmute / .kick\\n" +
-    ".promote / .demote / .warn\\n" +
-    ".warnings / .antilink on/off\\n\\n" +
-    "〔 UTILITIES 〕\\n" +
-    ".weather <city> — Weather\\n" +
-    ".ping — Response time\\n" +
-    ".status — Bot status\\n" +
-    ".reset — Reset AI memory\\n" +
+  return "╭━━━〔 MEDHAN-MD 〕━━━╮\n" +
+    "│  WhatsApp Assistant\n" +
+    "╰━━━━━━━━━━━━━━━━━━╯\n\n" +
+    "〔 MOVIES & TV 〕\n" +
+    ".movie <title> — Search movies\n" +
+    ".tv <title> — Search TV series\n" +
+    ".trailer <title> — Official trailer\n" +
+    ".watch <title> — Legal streaming options\n\n" +
+    "〔 MEDIA 〕\n" +
+    ".tt <link> — Public TikTok video\n" +
+    ".sticker — Image to sticker\n\n" +
+    "〔 AI ASSISTANT 〕\n" +
+    ".ai <text> — AI chat\n" +
+    ".translate <text> — Translate\n" +
+    ".summarize <text> — Summarize\n" +
+    ".imagine <prompt> — Generate image\n\n" +
+    "〔 GROUP TOOLS 〕\n" +
+    ".groupinfo / .admins / .tagall\n" +
+    ".mute / .unmute / .kick\n" +
+    ".promote / .demote / .warn\n" +
+    ".warnings / .antilink on/off\n\n" +
+    "〔 UTILITIES 〕\n" +
+    ".weather <city> — Weather\n" +
+    ".ping — Response time\n" +
+    ".status — Bot status\n" +
+    ".reset — Reset AI memory\n" +
     ".owner — Owner contact";
 }
 
